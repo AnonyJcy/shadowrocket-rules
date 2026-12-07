@@ -1,4 +1,4 @@
-# Shadowrocket-Rules (Dual-Track: Standard & WireGuard Enhanced)
+# Shadowrocket Rules：标准分流、WireGuard 与家庭串流
 
 [中文](#-中文文档) | [English](#-english-documentation)
 
@@ -6,21 +6,15 @@
 
 ## 🇨🇳 中文文档
 
-> 🚀 **双轨全自动同步 [Johnshall/Shadowrocket-ADBlock-Rules-Forever](https://github.com/Johnshall/Shadowrocket-ADBlock-Rules-Forever) 去广告与分流规则，同时提供「官方纯净标准版」与「WireGuard / 内网穿透增强版」。**
+每日同步 [Johnshall 的 Shadowrocket 规则](https://github.com/Johnshall/Shadowrocket-ADBlock-Rules-Forever)，另提供适用于 iPhone / iPad 的 WireGuard 分流和家庭串流配置。三种配置可并存，不会互相覆盖。
 
-### 💡 为什么提供双轨版本？ (Why Dual-Track)
+### 怎么选？
 
-1. **标准官方原版（Standard）**：
-   - 适合已在路由器 / 软路由部署了内核级 WireGuard、Tailscale 或本身处于校园网/内网环境的场景。
-   - 保持官方纯净规则，不注入任何特定内网网段 TUN 路由，10.0.0.0/8 默认走内网直连/旁路。
-2. **WireGuard 内网穿透增强版（`wg_` 前缀）**：
-   - 适合在 iOS / iPadOS 上使用蜂窝网络或普通 Wi-Fi 时，通过小火箭自建 WireGuard 节点连接远端内网的场景。
-   - **解决的核心痛点**：修复 Termius、ServerBox、Blink 等第三方非 Web 客户端发起原始 POSIX raw TCP Socket 连接 `10.10.0.0/24` 时被 iOS 物理网卡抢占导致超时（errno=110）的问题。
-   - **技术补丁**：自动在 `[General]` 注入 `tun-included-routes = 10.10.0.0/24`，并清理旁路拦截，在 `[Rule]` 预埋分流占位规则。
-3. **独立文件名不冲突**：
-   - 两套配置采用不同的文件名发布（如 `lazy.conf` vs `wg_lazy.conf`），在 Shadowrocket 中可同时订阅共存，切换 Wi-Fi/蜂窝场景一键无缝切换，绝不相互覆盖。
-
----
+| 场景 | 选哪版 |
+| :--- | :--- |
+| 日常分流，或者路由器已负责 WireGuard | **标准版**（如 `lazy.conf`） |
+| 手机在外面，用 Shadowrocket 接入 `10.10.0.0/24`（SSH、ServerBox 等） | **WireGuard 增强版**（如 `wg_lazy.conf`） |
+| 手机在外面，要用 Moonlight / Sunshine 串流家中的 `192.168.1.0/24`，同时保留 WG 和去广告 | **[家庭串流版](#家庭串流快速上手)** |
 
 ### 📋 1. 标准官方纯净规则（适合校园网/路由器已连 WireGuard 环境）
 
@@ -78,28 +72,35 @@
 
 ---
 
+### 家庭串流快速上手
+
+1. **先确认 WireGuard 能访问家里电脑**。导入自己的 WireGuard 节点，节点备注设为 `WG-DSH`。本仓库只发布规则，不提供节点、服务器地址或密钥。
+2. 导入 [家庭串流订阅 `wg_home_stream_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_stream_ad.conf)，全局路由选「配置」，在策略组 `LOCAL-SERVERS` 手动选 `WG-DSH`。默认是 `REJECT`，未选择节点前不会把内网流量送给公共代理。
+3. 如果还没配对，先在家里同一 Wi-Fi 用 Moonlight 与 Sunshine 配对。然后关闭独立 WireGuard App 的隧道，开启 Shadowrocket，切到蜂窝网络测试。Moonlight 填电脑的 LAN IP，**不要加 `:47990`**；那是 Sunshine 管理后台端口。
+4. 回家后可切回日常配置，用局域网直连，避免串流绕路。
+
+**和普通 WG 版的区别：**普通版只把 `10.10.0.0/24` 纳入隧道路由；家庭版额外让 `192.168.1.0/24` 进入隧道，并把两个网段交给 `LOCAL-SERVERS`。其他 LAN 网段原有的旁路保持不变。去广告使用 [AdvertisingLite](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/AdvertisingLite)，不要求安装 HTTPS 解密证书；需要解密的 URL 级规则不会因此生效。
+
+**连不上时：**先用 Safari 访问 `https://<电脑的 LAN IP>:47990`，再看 Shadowrocket 日志里该 IP 是否命中 `WG-DSH`。后台能打开只说明这个 TCP 端口可达，不代表 UDP 串流已通。如果原生 WireGuard 能用而 Shadowrocket 不行，优先检查是否启用了家庭版，以及策略组是否选对节点。
+
+---
+
 ### 🤖 自动化运维
 
-- **定时同步**：由 GitHub Actions 于每日北京时间 08:30 (UTC 00:30) 自动拉取上游发布版本并同时生成两套规则推送到仓库。
+- **定时同步**：由 GitHub Actions 于每日北京时间 08:30 (UTC 00:30) 自动拉取上游发布版本，生成标准版、WG 增强版和从 `lazy_group.conf` 派生的家庭串流版。
 - **纯净开源**：不含任何私人服务器 IP、凭据或密钥，安全透明。
 
 ---
 
 ## 🇬🇧 English Documentation
 
-> 🚀 **Daily automated dual-track synchronization of upstream [Johnshall/Shadowrocket-ADBlock-Rules-Forever](https://github.com/Johnshall/Shadowrocket-ADBlock-Rules-Forever) rules, providing both untouched "Standard" profiles and "WireGuard Enhanced" profiles with iOS raw socket routing patches.**
+This repository syncs [Johnshall’s Shadowrocket rules](https://github.com/Johnshall/Shadowrocket-ADBlock-Rules-Forever) daily and publishes three kinds of profiles. You can import them side by side.
 
-### 💡 Dual-Track Architecture
-
-1. **Standard Profiles**:
-   - Ideal when connected to a router/gateway with kernel-level WireGuard or on local intranet.
-   - Clean upstream rules without forcing subnet TUN routing.
-2. **WireGuard Enhanced (`wg_` prefix)**:
-   - Injects `tun-included-routes = 10.10.0.0/24` and placeholder rules to resolve iOS POSIX raw socket timeout issues for SSH/ServerBox on cellular/public networks.
-3. **No Name Collision**:
-   - Standard and `wg_` profiles have distinct filenames so both can be imported side-by-side in Shadowrocket without overwriting each other.
-
----
+| When | Profile |
+| :--- | :--- |
+| Everyday routing, or a router already handles WireGuard | **Standard**, e.g. `lazy.conf` |
+| Your phone uses Shadowrocket to reach `10.10.0.0/24` over WireGuard | **WireGuard Enhanced**, e.g. `wg_lazy.conf` |
+| You stream from Sunshine on `192.168.1.0/24` and want WireGuard plus ad blocking | **[Home Streaming](#home-streaming-quick-start)** |
 
 ### 📋 Standard Subscription URLs (Raw)
 
@@ -142,9 +143,17 @@
 | **wg_sr_top500_whitelist.conf** | Top 500 whitelist (WG Enhanced) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_top500_whitelist.conf` |
 | **wg_sr_top500_whitelist_ad.conf**| Top 500 whitelist + Ad blocking (WG Enhanced) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_top500_whitelist_ad.conf` |
 
-### 家庭串流 / Home streaming
+---
 
-- 这份独立配置由 `lazy_group.conf` 自动生成，不影响现有标准版和 WG 订阅。它将 `192.168.1.0/24` 和 `10.10.0.0/24` 交给 `LOCAL-SERVERS`，并使用 AdvertisingLite 拦截广告。
-- 在 Shadowrocket 已导入自己的 WireGuard 节点后，将节点备注设为 `WG-DSH`，启用此配置，保持全局路由为「配置」，再在 `LOCAL-SERVERS` 手动选择 `WG-DSH`。默认拒绝家庭网段流量，不会回落到公共代理。节点、服务器地址和密钥不随规则分发。
-- 本配置适合外出连接家里；在家可切回平时配置，避免绕路。广告规则不要求安装 HTTPS 解密证书。
-- This opt-in profile routes the two private networks via `LOCAL-SERVERS` and blocks ads with AdvertisingLite. Import your own WireGuard node named `WG-DSH`, activate the profile in Config mode, and select that node manually in `LOCAL-SERVERS`. No server details or keys are bundled.
+### Home Streaming Quick Start
+
+1. Confirm your own WireGuard tunnel can reach the Sunshine PC. Import the node into Shadowrocket and name it `WG-DSH`. This profile does not include a VPN server or keys.
+2. Import the [Home Streaming profile](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_stream_ad.conf). Set global routing to **Config**, then manually select `WG-DSH` under `LOCAL-SERVERS`. The group defaults to `REJECT`, not a public proxy.
+3. Pair Moonlight and Sunshine on the same home Wi-Fi if needed. Turn off the standalone WireGuard App tunnel before testing over cellular with Shadowrocket. Enter the PC's LAN IP in Moonlight, without the Sunshine admin UI port `:47990`.
+4. At home, switch back to your normal profile to avoid routing streams through WireGuard unnecessarily.
+
+The standard WG profile only adds `10.10.0.0/24` to the tunnel. The Home Streaming profile adds `192.168.1.0/24` and routes both through `LOCAL-SERVERS`. [AdvertisingLite](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/AdvertisingLite) provides ad blocking without requiring HTTPS interception. HTTPS URL rules that require decryption will not apply.
+
+**Troubleshooting:** Check whether the PC's IP matches `WG-DSH` in Shadowrocket's connection log. Reaching the admin UI on port `47990` proves that TCP connection works, not that UDP streaming works. If the standalone WireGuard App can stream but Shadowrocket cannot, check the active profile and policy group first.
+
+GitHub Actions syncs the upstream release daily at 00:30 UTC and regenerates the separate Home Streaming profile from `lazy_group.conf` without modifying old subscription URLs.
