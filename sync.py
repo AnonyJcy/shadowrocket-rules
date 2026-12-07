@@ -10,6 +10,24 @@ UPSTREAM_REPO = "Johnshall/Shadowrocket-ADBlock-Rules-Forever"
 BRANCH = "release"
 HOME_PROFILE_BASE = "lazy_group.conf"
 HOME_PROFILE = "wg_home_stream_ad.conf"
+# True adds AdvertisingLite; False keeps the upstream profile's own ad filtering.
+HOME_VARIANTS = {
+    "lazy.conf": True,
+    "lazy_group.conf": True,
+    "sr_ad_only.conf": False,
+    "sr_adb.conf": False,
+    "sr_backcn.conf": True,
+    "sr_backcn_ad.conf": False,
+    "sr_cnip.conf": True,
+    "sr_cnip_ad.conf": False,
+    "sr_direct_banad.conf": False,
+    "sr_proxy_banad.conf": False,
+    "sr_top500_banlist.conf": True,
+    "sr_top500_banlist_ad.conf": False,
+    "sr_top500_whitelist.conf": True,
+    "sr_top500_whitelist_ad.conf": False,
+}
+WG_LAN = ipaddress.ip_network("10.10.0.0/24")
 HOME_LAN = ipaddress.ip_network("192.168.1.0/24")
 AD_RULES = (
     "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/"
@@ -86,9 +104,12 @@ def patch_conf(text):
 
     return text
 
-def patch_home_profile(text):
+def patch_home_profile(text, add_ad_rules=True):
     # Start with the existing WireGuard variant. Preserve bypasses for other LANs.
-    text = patch_conf(text.replace("\r\n", "\n"))
+    text = text.replace("\r\n", "\n")
+    if "[General]\n" not in text:
+        text = text.replace("[Rule]", "[General]\n\n[Rule]", 1)
+    text = patch_conf(text)
     before, header, rest = text.partition("[General]\n")
     general, next_section, tail = rest.partition("\n[")
     if not (header and next_section):
@@ -103,10 +124,17 @@ def patch_home_profile(text):
             except ValueError:
                 kept.append(item)
                 continue
-            if network.version != HOME_LAN.version or not network.overlaps(HOME_LAN):
-                kept.append(item)
-            elif HOME_LAN != network and HOME_LAN.subnet_of(network):
-                kept.extend(map(str, network.address_exclude(HOME_LAN)))
+            remaining = [network]
+            for route in (WG_LAN, HOME_LAN):
+                remaining = [
+                    subnet for current in remaining
+                    for subnet in (
+                        [current] if current.version != route.version or not current.overlaps(route)
+                        else list(current.address_exclude(route)) if route != current and route.subnet_of(current)
+                        else []
+                    )
+                ]
+            kept.extend(map(str, remaining) if remaining != [network] else [item])
         return f"{key} = {', '.join(kept)}"
 
     general = re.sub(
@@ -126,8 +154,10 @@ def patch_home_profile(text):
     text = before + header + general + next_section + tail
     groups = "[Proxy Group]\n"
     placeholder = "[Rule]\nIP-CIDR,10.10.0.0/24,DIRECT,no-resolve\n"
-    if groups not in text or placeholder not in text:
-        raise ValueError("Home profile base is missing Proxy Group or Rule")
+    if placeholder not in text:
+        raise ValueError("Home profile base is missing Rule section")
+    if groups not in text:
+        text = text.replace(placeholder, groups + "\n" + placeholder, 1)
     text = text.replace(
         groups, groups + "LOCAL-SERVERS = select,REJECT,policy-regex-filter=^WG-DSH$\n", 1
     )
@@ -136,15 +166,16 @@ def patch_home_profile(text):
         "[Rule]\n"
         f"IP-CIDR,{HOME_LAN},LOCAL-SERVERS,no-resolve\n"
         "IP-CIDR,10.10.0.0/24,LOCAL-SERVERS,no-resolve\n"
-        f"RULE-SET,{AD_RULES},REJECT\n",
+        + (f"RULE-SET,{AD_RULES},REJECT\n" if add_ad_rules else ""),
         1,
     )
 
 
 def main():
     tree_paths = fetch_tree()
-    if HOME_PROFILE_BASE not in tree_paths:
-        raise RuntimeError(f"Upstream is missing home profile base: {HOME_PROFILE_BASE}")
+    missing = HOME_VARIANTS.keys() - set(tree_paths)
+    if missing:
+        raise RuntimeError(f"Upstream is missing home profile bases: {', '.join(sorted(missing))}")
     print(f"Total upstream files found: {len(tree_paths)}")
 
     for path in tree_paths:
@@ -170,9 +201,13 @@ def main():
             wg_path = os.path.join(dir_name, f"wg_{file_name}") if dir_name else f"wg_{file_name}"
             with open(wg_path, "w", encoding="utf-8") as f:
                 f.write(patched_text)
-            if path == HOME_PROFILE_BASE:
-                with open(HOME_PROFILE, "w", encoding="utf-8") as f:
-                    f.write(patch_home_profile(text))
+            if path in HOME_VARIANTS:
+                home_text = patch_home_profile(text, HOME_VARIANTS[path])
+                with open(f"wg_home_{path}", "w", encoding="utf-8") as f:
+                    f.write(home_text)
+                if path == HOME_PROFILE_BASE:
+                    with open(HOME_PROFILE, "w", encoding="utf-8") as f:
+                        f.write(home_text)
         elif path.lower() == "readme.md":
             continue
         else:

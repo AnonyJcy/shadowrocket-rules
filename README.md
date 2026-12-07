@@ -72,6 +72,27 @@
 
 ---
 
+### 家庭串流订阅（全套）
+
+下面每一份都包含家庭串流、WireGuard 路由和广告拦截。第二列是它所保留的原版分流模式。
+
+| 订阅 | 分流模式 |
+| :--- | :--- |
+| [`wg_home_lazy.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_lazy.conf) | 懒人配置（无策略组，推荐） |
+| [`wg_home_lazy_group.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_lazy_group.conf) | 懒人配置（带策略组） |
+| [`wg_home_sr_ad_only.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_ad_only.conf) | 仅广告拦截 |
+| [`wg_home_sr_adb.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_adb.conf) | 广告与行为拦截 |
+| [`wg_home_sr_backcn.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_backcn.conf) | 回国模式 |
+| [`wg_home_sr_backcn_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_backcn_ad.conf) | 回国模式 + 去广告 |
+| [`wg_home_sr_cnip.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_cnip.conf) | 国内 IP 直连 |
+| [`wg_home_sr_cnip_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_cnip_ad.conf) | 国内 IP 直连 + 去广告 |
+| [`wg_home_sr_direct_banad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_direct_banad.conf) | 直连模式 + 去广告 |
+| [`wg_home_sr_proxy_banad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_proxy_banad.conf) | 全局代理 + 去广告 |
+| [`wg_home_sr_top500_banlist.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_banlist.conf) | Top500 常用黑名单 |
+| [`wg_home_sr_top500_banlist_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_banlist_ad.conf) | Top500 黑名单 + 去广告 |
+| [`wg_home_sr_top500_whitelist.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_whitelist.conf) | Top500 常用白名单 |
+| [`wg_home_sr_top500_whitelist_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_whitelist_ad.conf) | Top500 白名单 + 去广告 |
+
 ### 家庭串流快速上手
 
 1. **先确认 WireGuard 能访问家里电脑**。导入自己的 WireGuard 节点，节点备注设为 `WG-DSH`。本仓库只发布规则，不提供节点、服务器地址或密钥。
@@ -79,7 +100,7 @@
 3. 如果还没配对，先在家里同一 Wi-Fi 用 Moonlight 与 Sunshine 配对。然后关闭独立 WireGuard App 的隧道，开启 Shadowrocket，切到蜂窝网络测试。Moonlight 填电脑的 LAN IP，**不要加 `:47990`**；那是 Sunshine 管理后台端口。
 4. 回家后可切回日常配置，用局域网直连，避免串流绕路。
 
-**和普通 WG 版的区别：**普通版只把 `10.10.0.0/24` 纳入隧道路由；家庭版额外让 `192.168.1.0/24` 进入隧道，并把两个网段交给 `LOCAL-SERVERS`。其他 LAN 网段原有的旁路保持不变。去广告使用 [AdvertisingLite](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/AdvertisingLite)，不要求安装 HTTPS 解密证书；需要解密的 URL 级规则不会因此生效。
+**和普通 WG 版的区别：**普通版只把 `10.10.0.0/24` 纳入隧道路由；家庭版额外让 `192.168.1.0/24` 进入隧道，并把两个网段交给 `LOCAL-SERVERS`。其他 LAN 网段原有的旁路保持不变。原版已有去广告的模式保留其原规则；其余模式补上 [AdvertisingLite](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/AdvertisingLite)，不要求安装 HTTPS 解密证书；需要解密的 URL 级规则不会因此生效。
 
 **连不上时：**先用 Safari 访问 `https://<电脑的 LAN IP>:47990`，再看 Shadowrocket 日志里该 IP 是否命中 `WG-DSH`。后台能打开只说明这个 TCP 端口可达，不代表 UDP 串流已通。如果原生 WireGuard 能用而 Shadowrocket 不行，优先检查是否启用了家庭版，以及策略组是否选对节点。
 
@@ -87,7 +108,7 @@
 
 ### 🤖 自动化运维
 
-- **定时同步**：由 GitHub Actions 于每日北京时间 08:30 (UTC 00:30) 自动拉取上游发布版本，生成标准版、WG 增强版和从 `lazy_group.conf` 派生的家庭串流版。
+- **定时同步**：由 GitHub Actions 于每日北京时间 08:30 (UTC 00:30) 自动拉取上游发布版本，生成标准版、WG 增强版和对应各个基础模式的家庭串流版。
 - **纯净开源**：不含任何私人服务器 IP、凭据或密钥，安全透明。
 
 ---
@@ -145,6 +166,27 @@ This repository syncs [Johnshall’s Shadowrocket rules](https://github.com/John
 
 ---
 
+### Home Streaming Subscription URLs
+
+Every profile below includes Home Streaming, WireGuard routing, and ad blocking. The second column identifies the original routing mode.
+
+| Subscription | Routing mode |
+| :--- | :--- |
+| [`wg_home_lazy.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_lazy.conf) | Lazy config (No policy groups, recommended) |
+| [`wg_home_lazy_group.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_lazy_group.conf) | Lazy config (With policy groups) |
+| [`wg_home_sr_ad_only.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_ad_only.conf) | Ad blocking only |
+| [`wg_home_sr_adb.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_adb.conf) | Ad + tracker blocking |
+| [`wg_home_sr_backcn.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_backcn.conf) | Mainland China direct / return |
+| [`wg_home_sr_backcn_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_backcn_ad.conf) | Mainland China direct + Ad blocking |
+| [`wg_home_sr_cnip.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_cnip.conf) | China IP Direct |
+| [`wg_home_sr_cnip_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_cnip_ad.conf) | China IP Direct + Ad blocking |
+| [`wg_home_sr_direct_banad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_direct_banad.conf) | Direct mode + Ad blocking |
+| [`wg_home_sr_proxy_banad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_proxy_banad.conf) | Global proxy + Ad blocking |
+| [`wg_home_sr_top500_banlist.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_banlist.conf) | Top 500 blocklist |
+| [`wg_home_sr_top500_banlist_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_banlist_ad.conf) | Top 500 blocklist + Ad blocking |
+| [`wg_home_sr_top500_whitelist.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_whitelist.conf) | Top 500 whitelist |
+| [`wg_home_sr_top500_whitelist_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_whitelist_ad.conf) | Top 500 whitelist + Ad blocking |
+
 ### Home Streaming Quick Start
 
 1. Confirm your own WireGuard tunnel can reach the Sunshine PC. Import the node into Shadowrocket and name it `WG-DSH`. This profile does not include a VPN server or keys.
@@ -152,8 +194,8 @@ This repository syncs [Johnshall’s Shadowrocket rules](https://github.com/John
 3. Pair Moonlight and Sunshine on the same home Wi-Fi if needed. Turn off the standalone WireGuard App tunnel before testing over cellular with Shadowrocket. Enter the PC's LAN IP in Moonlight, without the Sunshine admin UI port `:47990`.
 4. At home, switch back to your normal profile to avoid routing streams through WireGuard unnecessarily.
 
-The standard WG profile only adds `10.10.0.0/24` to the tunnel. The Home Streaming profile adds `192.168.1.0/24` and routes both through `LOCAL-SERVERS`. [AdvertisingLite](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/AdvertisingLite) provides ad blocking without requiring HTTPS interception. HTTPS URL rules that require decryption will not apply.
+The standard WG profile only adds `10.10.0.0/24` to the tunnel. The Home Streaming profile adds `192.168.1.0/24` and routes both through `LOCAL-SERVERS`. Ad-blocking modes keep their existing filters; other modes add [AdvertisingLite](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Shadowrocket/AdvertisingLite). HTTPS interception is not required. HTTPS URL rules that require decryption will not apply.
 
 **Troubleshooting:** Check whether the PC's IP matches `WG-DSH` in Shadowrocket's connection log. Reaching the admin UI on port `47990` proves that TCP connection works, not that UDP streaming works. If the standalone WireGuard App can stream but Shadowrocket cannot, check the active profile and policy group first.
 
-GitHub Actions syncs the upstream release daily at 00:30 UTC and regenerates the separate Home Streaming profile from `lazy_group.conf` without modifying old subscription URLs.
+GitHub Actions syncs the upstream release daily at 00:30 UTC and regenerates the Home Streaming profiles from their respective base modes without modifying old subscription URLs.
