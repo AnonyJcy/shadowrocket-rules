@@ -1,3 +1,4 @@
+import ipaddress
 import urllib.request
 import urllib.parse
 import json
@@ -7,6 +8,13 @@ import time
 
 UPSTREAM_REPO = "Johnshall/Shadowrocket-ADBlock-Rules-Forever"
 BRANCH = "release"
+HOME_PROFILE_BASE = "lazy_group.conf"
+HOME_PROFILE = "wg_home_stream_ad.conf"
+HOME_LAN = ipaddress.ip_network("192.168.1.0/24")
+AD_RULES = (
+    "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/"
+    "rule/Shadowrocket/AdvertisingLite/AdvertisingLite.list"
+)
 
 # Set up proxy if running locally in restricted network environment
 proxy_url = os.environ.get("https_proxy") or os.environ.get("http_proxy")
@@ -78,8 +86,65 @@ def patch_conf(text):
 
     return text
 
+def patch_home_profile(text):
+    # Start with the existing WireGuard variant. Preserve bypasses for other LANs.
+    text = patch_conf(text.replace("\r\n", "\n"))
+    before, header, rest = text.partition("[General]\n")
+    general, next_section, tail = rest.partition("\n[")
+    if not (header and next_section):
+        raise ValueError("Home profile base must contain a General section")
+
+    def keep_other_lans(match):
+        key, value = match.groups()
+        kept = []
+        for item in filter(None, (s.strip() for s in value.split(","))):
+            try:
+                network = ipaddress.ip_network(item)
+            except ValueError:
+                kept.append(item)
+                continue
+            if network.version != HOME_LAN.version or not network.overlaps(HOME_LAN):
+                kept.append(item)
+            elif HOME_LAN != network and HOME_LAN.subnet_of(network):
+                kept.extend(map(str, network.address_exclude(HOME_LAN)))
+        return f"{key} = {', '.join(kept)}"
+
+    general = re.sub(
+        r"^(skip-proxy|tun-excluded-routes|bypass-tun)[ \t]*=[ \t]*([^\n]*)$",
+        keep_other_lans, general, flags=re.MULTILINE,
+    )
+    def include_home(match):
+        routes = [s.strip() for s in match.group(1).split(",") if s.strip()]
+        return "tun-included-routes = " + ", ".join(dict.fromkeys([*routes, str(HOME_LAN)]))
+
+    general, count = re.subn(
+        r"^tun-included-routes[ \t]*=[ \t]*([^\n]*)$",
+        include_home, general, count=1, flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise ValueError("Home profile is missing tun-included-routes")
+    text = before + header + general + next_section + tail
+    groups = "[Proxy Group]\n"
+    placeholder = "[Rule]\nIP-CIDR,10.10.0.0/24,DIRECT,no-resolve\n"
+    if groups not in text or placeholder not in text:
+        raise ValueError("Home profile base is missing Proxy Group or Rule")
+    text = text.replace(
+        groups, groups + "LOCAL-SERVERS = select,REJECT,policy-regex-filter=^WG-DSH$\n", 1
+    )
+    return text.replace(
+        placeholder,
+        "[Rule]\n"
+        f"IP-CIDR,{HOME_LAN},LOCAL-SERVERS,no-resolve\n"
+        "IP-CIDR,10.10.0.0/24,LOCAL-SERVERS,no-resolve\n"
+        f"RULE-SET,{AD_RULES},REJECT\n",
+        1,
+    )
+
+
 def main():
     tree_paths = fetch_tree()
+    if HOME_PROFILE_BASE not in tree_paths:
+        raise RuntimeError(f"Upstream is missing home profile base: {HOME_PROFILE_BASE}")
     print(f"Total upstream files found: {len(tree_paths)}")
 
     for path in tree_paths:
@@ -105,6 +170,9 @@ def main():
             wg_path = os.path.join(dir_name, f"wg_{file_name}") if dir_name else f"wg_{file_name}"
             with open(wg_path, "w", encoding="utf-8") as f:
                 f.write(patched_text)
+            if path == HOME_PROFILE_BASE:
+                with open(HOME_PROFILE, "w", encoding="utf-8") as f:
+                    f.write(patch_home_profile(text))
         elif path.lower() == "readme.md":
             continue
         else:

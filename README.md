@@ -49,6 +49,7 @@
 | :--- | :--- | :--- |
 | **wg_lazy.conf** | 懒人配置（无策略组，WG 增强） | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_lazy.conf` |
 | **wg_lazy_group.conf** | 懒人配置（带策略组，WG 增强） | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_lazy_group.conf` |
+| **wg_home_stream_ad.conf** | 家庭串流 + WG + 去广告（按需启用） | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_stream_ad.conf` |
 | **wg_sr_ad_only.conf** | 仅广告拦截（WG 增强） | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_ad_only.conf` |
 | **wg_sr_adb.conf** | 广告与行为拦截（WG 增强） | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_adb.conf` |
 | **wg_sr_backcn.conf** | 回国模式（WG 增强） | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_backcn.conf` |
@@ -127,6 +128,7 @@
 | :--- | :--- | :--- |
 | **wg_lazy.conf** | Lazy config (No policy groups, WG Enhanced) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_lazy.conf` |
 | **wg_lazy_group.conf** | Lazy config (With policy groups, WG Enhanced) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_lazy_group.conf` |
+| **wg_home_stream_ad.conf** | Home streaming + WG + ad blocking (opt-in) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_stream_ad.conf` |
 | **wg_sr_ad_only.conf** | Ad blocking only (WG Enhanced) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_ad_only.conf` |
 | **wg_sr_adb.conf** | Ad + tracker blocking (WG Enhanced) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_adb.conf` |
 | **wg_sr_backcn.conf** | Mainland China direct / return (WG Enhanced) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_backcn.conf` |
@@ -139,3 +141,10 @@
 | **wg_sr_top500_banlist_ad.conf**| Top 500 blocklist + Ad blocking (WG Enhanced) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_top500_banlist_ad.conf` |
 | **wg_sr_top500_whitelist.conf** | Top 500 whitelist (WG Enhanced) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_top500_whitelist.conf` |
 | **wg_sr_top500_whitelist_ad.conf**| Top 500 whitelist + Ad blocking (WG Enhanced) | `https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_sr_top500_whitelist_ad.conf` |
+
+### 家庭串流 / Home streaming
+
+- 这份独立配置由 `lazy_group.conf` 自动生成，不影响现有标准版和 WG 订阅。它将 `192.168.1.0/24` 和 `10.10.0.0/24` 交给 `LOCAL-SERVERS`，并使用 AdvertisingLite 拦截广告。
+- 在 Shadowrocket 已导入自己的 WireGuard 节点后，将节点备注设为 `WG-DSH`，启用此配置，保持全局路由为「配置」，再在 `LOCAL-SERVERS` 手动选择 `WG-DSH`。默认拒绝家庭网段流量，不会回落到公共代理。节点、服务器地址和密钥不随规则分发。
+- 本配置适合外出连接家里；在家可切回平时配置，避免绕路。广告规则不要求安装 HTTPS 解密证书。
+- This opt-in profile routes the two private networks via `LOCAL-SERVERS` and blocks ads with AdvertisingLite. Import your own WireGuard node named `WG-DSH`, activate the profile in Config mode, and select that node manually in `LOCAL-SERVERS`. No server details or keys are bundled.
