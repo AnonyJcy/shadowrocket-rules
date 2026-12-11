@@ -10,6 +10,9 @@ UPSTREAM_REPO = "Johnshall/Shadowrocket-ADBlock-Rules-Forever"
 BRANCH = "release"
 HOME_PROFILE_BASE = "lazy_group.conf"
 HOME_PROFILE = "wg_home_stream_ad.conf"
+MESH_PROFILE = "mesh_home_stream_ad.conf"
+# Only route the selected overlay prefix, not the entire shared CGNAT range.
+MESH_LAN = ipaddress.ip_network("100.88.0.0/16")
 # True adds AdvertisingLite; False keeps the upstream profile's own ad filtering.
 HOME_VARIANTS = {
     "lazy.conf": True,
@@ -104,7 +107,7 @@ def patch_conf(text):
 
     return text
 
-def patch_home_profile(text, add_ad_rules=True):
+def patch_home_profile(text, add_ad_rules=True, *, mesh=False):
     # Start with the existing WireGuard variant. Preserve bypasses for other LANs.
     text = text.replace("\r\n", "\n")
     if "[General]\n" not in text:
@@ -114,6 +117,8 @@ def patch_home_profile(text, add_ad_rules=True):
     general, next_section, tail = rest.partition("\n[")
     if not (header and next_section):
         raise ValueError("Home profile base must contain a General section")
+
+    networks = (WG_LAN, HOME_LAN, MESH_LAN) if mesh else (WG_LAN, HOME_LAN)
 
     def keep_other_lans(match):
         key, value = match.groups()
@@ -125,7 +130,7 @@ def patch_home_profile(text, add_ad_rules=True):
                 kept.append(item)
                 continue
             remaining = [network]
-            for route in (WG_LAN, HOME_LAN):
+            for route in networks:
                 remaining = [
                     subnet for current in remaining
                     for subnet in (
@@ -143,7 +148,7 @@ def patch_home_profile(text, add_ad_rules=True):
     )
     def include_home(match):
         routes = [s.strip() for s in match.group(1).split(",") if s.strip()]
-        return "tun-included-routes = " + ", ".join(dict.fromkeys([*routes, str(HOME_LAN)]))
+        return "tun-included-routes = " + ", ".join(dict.fromkeys([*routes, *map(str, networks[1:])]))
 
     general, count = re.subn(
         r"^tun-included-routes[ \t]*=[ \t]*([^\n]*)$",
@@ -161,9 +166,10 @@ def patch_home_profile(text, add_ad_rules=True):
     text = text.replace(
         groups, groups + "LOCAL-SERVERS = select,REJECT,policy-regex-filter=^WG-DSH$\n", 1
     )
+    mesh_rule = f"IP-CIDR,{MESH_LAN},TAILSCALE,no-resolve\n" if mesh else ""
     return text.replace(
         placeholder,
-        "[Rule]\n"
+        f"[Rule]\n{mesh_rule}"
         f"IP-CIDR,{HOME_LAN},LOCAL-SERVERS,no-resolve\n"
         "IP-CIDR,10.10.0.0/24,LOCAL-SERVERS,no-resolve\n"
         + (f"RULE-SET,{AD_RULES},REJECT\n" if add_ad_rules else ""),
@@ -208,6 +214,8 @@ def main():
                 if path == HOME_PROFILE_BASE:
                     with open(HOME_PROFILE, "w", encoding="utf-8") as f:
                         f.write(home_text)
+                    with open(MESH_PROFILE, "w", encoding="utf-8") as f:
+                        f.write(patch_home_profile(text, HOME_VARIANTS[path], mesh=True))
         elif path.lower() == "readme.md":
             continue
         else:

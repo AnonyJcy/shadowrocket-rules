@@ -93,6 +93,12 @@
 | [`wg_home_sr_top500_whitelist.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_whitelist.conf) | Top500 常用白名单 |
 | [`wg_home_sr_top500_whitelist_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_whitelist_ad.conf) | Top500 白名单 + 去广告 |
 
+### Tailscale 与 WireGuard 双隧道版
+
+[mesh_home_stream_ad.conf](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/mesh_home_stream_ad.conf)
+
+启用小火箭内置 Tailscale，全局路由选「配置」，代理类型选 HTTP。仅 `100.88.0.0/16` 走 Tailscale。原有两个内网段继续使用 `LOCAL-SERVERS`，请手动选择 `WG-DSH`。保留原家庭版策略组与去广告规则。控制服务器、认证密钥及设备专用路由仅在本机配置。
+
 ### 家庭串流快速上手
 
 1. **先确认 WireGuard 能访问家里电脑**。导入自己的 WireGuard 节点，节点备注设为 `WG-DSH`。本仓库只发布规则，不提供节点、服务器地址或密钥。
@@ -186,6 +192,12 @@ Every profile below includes Home Streaming, WireGuard routing, and ad blocking.
 | [`wg_home_sr_top500_banlist_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_banlist_ad.conf) | Top 500 blocklist + Ad blocking |
 | [`wg_home_sr_top500_whitelist.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_whitelist.conf) | Top 500 whitelist |
 | [`wg_home_sr_top500_whitelist_ad.conf`](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/wg_home_sr_top500_whitelist_ad.conf) | Top 500 whitelist + Ad blocking |
+
+### Tailscale and WireGuard
+
+[mesh_home_stream_ad.conf](https://raw.githubusercontent.com/AnonyJcy/shadowrocket-rules/main/mesh_home_stream_ad.conf)
+
+Enable built-in Tailscale, Config routing and HTTP proxy mode. Only `100.88.0.0/16` uses Tailscale. Select `WG-DSH` in `LOCAL-SERVERS` for the original private networks. Keep the controller URL, auth keys and device-specific routes local.
 
 ### Home Streaming Quick Start
 
