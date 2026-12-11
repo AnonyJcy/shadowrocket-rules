@@ -177,6 +177,23 @@ def patch_home_profile(text, add_ad_rules=True, *, mesh=False):
     )
 
 
+def patch_tail_profile(text, add_ad_rules=True):
+    # Keep the proven host route ahead of broader rules on iOS.
+    home = patch_home_profile(text, add_ad_rules, mesh=True)
+    targets = ("100.88.0.3/32", str(MESH_LAN), str(WG_LAN), str(HOME_LAN))
+    home = home.replace("tun-included-routes = ", f"tun-included-routes = {targets[0]}, ", 1)
+    home = home.replace("LOCAL-SERVERS = select,REJECT,policy-regex-filter=^WG-DSH$\n", "", 1)
+    home = re.sub(r"^\[Proxy Group\]\n\s*(?=\[Rule\])", "", home, flags=re.MULTILINE)
+    before, section, rules = home.partition("[Rule]\n")
+    old = "".join(f"IP-CIDR,{network},{policy},no-resolve\n" for network, policy in (
+        (MESH_LAN, "TAILSCALE"), (HOME_LAN, "LOCAL-SERVERS"), (WG_LAN, "LOCAL-SERVERS")
+    ))
+    if not section or not rules.startswith(old):
+        raise ValueError("Unexpected Home routing block")
+    routes = "".join(f"IP-CIDR,{target},TAILSCALE,no-resolve\n" for target in targets)
+    return before + section + routes + rules[len(old):]
+
+
 def main():
     tree_paths = fetch_tree()
     missing = HOME_VARIANTS.keys() - set(tree_paths)
@@ -211,6 +228,8 @@ def main():
                 home_text = patch_home_profile(text, HOME_VARIANTS[path])
                 with open(f"wg_home_{path}", "w", encoding="utf-8") as f:
                     f.write(home_text)
+                with open(f"ts_home_{path}", "w", encoding="utf-8") as f:
+                    f.write(patch_tail_profile(text, HOME_VARIANTS[path]))
                 if path == HOME_PROFILE_BASE:
                     with open(HOME_PROFILE, "w", encoding="utf-8") as f:
                         f.write(home_text)
