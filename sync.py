@@ -269,31 +269,37 @@ def main():
         raw_bytes = fetch_raw_content(path)
         
         if path.endswith(".conf"):
+            for folder in ("standard", "wireguard", "tailscale", "legacy"):
+                os.makedirs(folder, exist_ok=True)
+
             # 1. Standard / Official Upstream Config (with music direct rules)
             text = raw_bytes.decode("utf-8")
-            with open(path, "w", encoding="utf-8") as f:
+            std_path = os.path.join("standard", dir_name, os.path.basename(path)) if dir_name else os.path.join("standard", path)
+            os.makedirs(os.path.dirname(std_path), exist_ok=True)
+            with open(std_path, "w", encoding="utf-8") as f:
                 f.write(inject_music_direct_rules(text, path))
             
             # 2. WireGuard / TUN Patched Config (wg_ prefix)
             patched_text = inject_music_direct_rules(patch_conf(text), path)
             file_name = os.path.basename(path)
-            wg_path = os.path.join(dir_name, f"wg_{file_name}") if dir_name else f"wg_{file_name}"
+            wg_path = os.path.join("wireguard", dir_name, f"wg_{file_name}") if dir_name else os.path.join("wireguard", f"wg_{file_name}")
+            os.makedirs(os.path.dirname(wg_path), exist_ok=True)
             with open(wg_path, "w", encoding="utf-8") as f:
                 f.write(patched_text)
             if path in HOME_VARIANTS:
                 home_text = inject_music_direct_rules(
                     patch_home_profile(text, HOME_VARIANTS[path]), path
                 )
-                with open(f"wg_home_{path}", "w", encoding="utf-8") as f:
+                with open(os.path.join("legacy", f"wg_home_{path}"), "w", encoding="utf-8") as f:
                     f.write(home_text)
-                with open(f"ts_home_{path}", "w", encoding="utf-8") as f:
+                with open(os.path.join("tailscale", f"ts_home_{path}"), "w", encoding="utf-8") as f:
                     f.write(inject_music_direct_rules(
                         patch_tail_profile(text, HOME_VARIANTS[path]), path
                     ))
                 if path == HOME_PROFILE_BASE:
-                    with open(HOME_PROFILE, "w", encoding="utf-8") as f:
+                    with open(os.path.join("legacy", HOME_PROFILE), "w", encoding="utf-8") as f:
                         f.write(home_text)
-                    with open(MESH_PROFILE, "w", encoding="utf-8") as f:
+                    with open(os.path.join("legacy", MESH_PROFILE), "w", encoding="utf-8") as f:
                         f.write(inject_music_direct_rules(
                             patch_home_profile(text, HOME_VARIANTS[path], mesh=True), path
                         ))
