@@ -36,6 +36,48 @@ AD_RULES = (
     "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/"
     "rule/Shadowrocket/AdvertisingLite/AdvertisingLite.list"
 )
+MUSIC_DIRECT_RULES = (
+    "# LX Music & Domestic Music Platforms\n"
+    "DOMAIN-SUFFIX,163.com,DIRECT\n"
+    "DOMAIN-SUFFIX,126.net,DIRECT\n"
+    "DOMAIN-SUFFIX,qq.com,DIRECT\n"
+    "DOMAIN-SUFFIX,kuwo.cn,DIRECT\n"
+    "DOMAIN-SUFFIX,kugou.com,DIRECT\n"
+    "DOMAIN-SUFFIX,migu.cn,DIRECT\n"
+    "DOMAIN-SUFFIX,gdstudio.xyz,DIRECT\n"
+    "DOMAIN-SUFFIX,chksz.com,DIRECT\n"
+    "DOMAIN-SUFFIX,chksz.top,DIRECT\n"
+    "DOMAIN-SUFFIX,cenguigui.cn,DIRECT\n"
+    "DOMAIN-SUFFIX,bugpk.com,DIRECT\n"
+    "DOMAIN-SUFFIX,vkeys.cn,DIRECT\n"
+    "DOMAIN-SUFFIX,haitangw.cc,DIRECT\n"
+    "DOMAIN-SUFFIX,haitangw.net,DIRECT\n"
+    "DOMAIN-SUFFIX,nianxinxz.com,DIRECT\n"
+    "DOMAIN-SUFFIX,kxwa.top,DIRECT\n"
+    "DOMAIN-SUFFIX,zddyr.top,DIRECT\n"
+    "DOMAIN-SUFFIX,wwwweb.top,DIRECT\n"
+    "DOMAIN-SUFFIX,s01s.cn,DIRECT\n"
+    "DOMAIN-SUFFIX,lxmusic.xn--fiqs8s,DIRECT\n"
+    "DOMAIN-SUFFIX,lerd.dpdns.org,DIRECT\n"
+    "DOMAIN-SUFFIX,zrcdy.dpdns.org,DIRECT\n"
+    "DOMAIN-SUFFIX,oiapi.net,DIRECT\n"
+    "DOMAIN-SUFFIX,cyapi.top,DIRECT\n"
+    "DOMAIN-SUFFIX,ffapi.cn,DIRECT\n"
+    "DOMAIN-SUFFIX,nki.pw,DIRECT\n"
+    "DOMAIN-SUFFIX,bzxhkj.com,DIRECT\n"
+    "DOMAIN-SUFFIX,guoyue2010.cn,DIRECT\n"
+    "DOMAIN-SUFFIX,shiqianjiang.cn,DIRECT\n"
+    "DOMAIN-SUFFIX,nanorocky.top,DIRECT\n"
+    "DOMAIN-SUFFIX,cunyuapi.top,DIRECT\n"
+    "DOMAIN-SUFFIX,xunhuisi.store,DIRECT\n"
+    "DOMAIN-SUFFIX,s0o1.com,DIRECT\n"
+    "IP-CIDR,175.27.166.236/32,DIRECT,no-resolve\n"
+    "IP-CIDR,101.200.224.166/32,DIRECT,no-resolve\n"
+    "IP-CIDR,111.170.163.118/32,DIRECT,no-resolve\n"
+    "IP-CIDR,103.79.184.97/32,DIRECT,no-resolve\n"
+    "IP-CIDR,206.187.222.10/32,DIRECT,no-resolve\n"
+    "IP-CIDR,23.254.145.153/32,DIRECT,no-resolve\n"
+)
 
 # Set up proxy if running locally in restricted network environment
 proxy_url = os.environ.get("https_proxy") or os.environ.get("http_proxy")
@@ -73,6 +115,20 @@ def fetch_raw_content(path, retries=3):
         time.sleep(1.5)
     
     raise RuntimeError(f"Failed to fetch content for: {path} after {retries} retries")
+
+def inject_music_direct_rules(text, filename):
+    if "backcn" in filename.lower():
+        return text
+    if "# LX Music & Domestic Music Platforms\n" in text:
+        return text
+    text = text.replace("\r\n", "\n")
+    for anchor in ("GEOIP,CN,DIRECT", "FINAL,"):
+        m = re.search(rf"^{re.escape(anchor)}", text, flags=re.MULTILINE)
+        if m:
+            idx = m.start()
+            return text[:idx] + MUSIC_DIRECT_RULES + text[idx:]
+    return text
+
 
 def patch_conf(text):
     # 1. Remove 10.0.0.0/8 from skip-proxy and tun-excluded-routes
@@ -213,28 +269,34 @@ def main():
         raw_bytes = fetch_raw_content(path)
         
         if path.endswith(".conf"):
-            # 1. Standard / Official Upstream Config (Pure & untouched)
-            with open(path, "wb") as f:
-                f.write(raw_bytes)
+            # 1. Standard / Official Upstream Config (with music direct rules)
+            text = raw_bytes.decode("utf-8")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(inject_music_direct_rules(text, path))
             
             # 2. WireGuard / TUN Patched Config (wg_ prefix)
-            text = raw_bytes.decode("utf-8")
-            patched_text = patch_conf(text)
+            patched_text = inject_music_direct_rules(patch_conf(text), path)
             file_name = os.path.basename(path)
             wg_path = os.path.join(dir_name, f"wg_{file_name}") if dir_name else f"wg_{file_name}"
             with open(wg_path, "w", encoding="utf-8") as f:
                 f.write(patched_text)
             if path in HOME_VARIANTS:
-                home_text = patch_home_profile(text, HOME_VARIANTS[path])
+                home_text = inject_music_direct_rules(
+                    patch_home_profile(text, HOME_VARIANTS[path]), path
+                )
                 with open(f"wg_home_{path}", "w", encoding="utf-8") as f:
                     f.write(home_text)
                 with open(f"ts_home_{path}", "w", encoding="utf-8") as f:
-                    f.write(patch_tail_profile(text, HOME_VARIANTS[path]))
+                    f.write(inject_music_direct_rules(
+                        patch_tail_profile(text, HOME_VARIANTS[path]), path
+                    ))
                 if path == HOME_PROFILE_BASE:
                     with open(HOME_PROFILE, "w", encoding="utf-8") as f:
                         f.write(home_text)
                     with open(MESH_PROFILE, "w", encoding="utf-8") as f:
-                        f.write(patch_home_profile(text, HOME_VARIANTS[path], mesh=True))
+                        f.write(inject_music_direct_rules(
+                            patch_home_profile(text, HOME_VARIANTS[path], mesh=True), path
+                        ))
         elif path.lower() == "readme.md":
             continue
         else:
