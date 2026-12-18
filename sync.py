@@ -36,6 +36,10 @@ AD_RULES = (
     "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/"
     "rule/Shadowrocket/AdvertisingLite/AdvertisingLite.list"
 )
+CUSTOM_PROXY_RULES = (
+    "# Custom Proxy Rules\n"
+    "DOMAIN-SUFFIX,priceai.cc,PROXY\n"
+)
 MUSIC_DIRECT_RULES = (
     "# LX Music & Domestic Music Platforms\n"
     "DOMAIN-SUFFIX,163.com,DIRECT\n"
@@ -116,7 +120,22 @@ def fetch_raw_content(path, retries=3):
     
     raise RuntimeError(f"Failed to fetch content for: {path} after {retries} retries")
 
+def inject_custom_proxy_rules(text, filename):
+    if "backcn" in filename.lower():
+        return text
+    if "DOMAIN-SUFFIX,priceai.cc,PROXY\n" in text:
+        return text
+    text = text.replace("\r\n", "\n")
+    for anchor in ("# LX Music & Domestic Music Platforms\n", "GEOIP,CN,DIRECT", "FINAL,"):
+        m = re.search(rf"^{re.escape(anchor)}", text, flags=re.MULTILINE)
+        if m:
+            idx = m.start()
+            return text[:idx] + CUSTOM_PROXY_RULES + text[idx:]
+    return text
+
+
 def inject_music_direct_rules(text, filename):
+    text = inject_custom_proxy_rules(text, filename)
     if "backcn" in filename.lower():
         return text
     if "# LX Music & Domestic Music Platforms\n" in text:
